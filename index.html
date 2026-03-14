@@ -1,0 +1,296 @@
+ <!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Mobile POS Pro - Search & Guest Count</title>
+    <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #4f46e5;
+            --line: #06c755;
+            --danger: #ef4444;
+            --bg: #f1f5f9;
+        }
+
+        body { font-family: 'Sarabun', sans-serif; background: var(--bg); margin: 0; padding-bottom: 220px; }
+        .app-wrapper { max-width: 600px; margin: auto; padding: 10px; }
+
+        /* Admin & Search */
+        .header-nav { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; gap: 10px; }
+        .search-container { flex: 1; position: relative; }
+        .search-input { width: 100%; padding: 8px 12px 8px 35px; border-radius: 20px; border: 1px solid #ddd; box-sizing: border-box; outline: none; }
+        .search-icon { position: absolute; left: 12px; top: 8px; color: #94a3b8; }
+
+        .admin-section { background: #cbd5e1; padding: 15px; border-radius: 15px; margin-bottom: 15px; display: none; }
+        .admin-card { background: white; padding: 12px; border-radius: 10px; margin-bottom: 10px; }
+        .admin-input { width: 100%; padding: 10px; margin: 5px 0; border: 1px solid #ddd; border-radius: 8px; box-sizing: border-box; }
+
+        /* Location & Guest Selector */
+        .selector-section { background: white; padding: 15px; border-radius: 15px; box-shadow: 0 2px 8px rgba(0,0,0,0.05); margin-bottom: 10px; }
+        .selector-group { margin-bottom: 12px; }
+        .selector-label { font-size: 11px; font-weight: bold; color: #64748b; margin-bottom: 6px; display: block; }
+        .btn-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; }
+        .loc-btn { padding: 8px 2px; border: 1px solid #e2e8f0; background: white; border-radius: 8px; font-size: 11px; cursor: pointer; font-weight: 600; }
+        .loc-btn.active { background: var(--primary); color: white; border-color: var(--primary); }
+
+        /* Guest Counter */
+        .guest-counter { display: flex; align-items: center; background: #f8fafc; padding: 10px; border-radius: 12px; border: 1px solid #e2e8f0; }
+        .counter-btn { width: 40px; height: 40px; border-radius: 10px; border: none; background: white; box-shadow: 0 2px 4px rgba(0,0,0,0.1); font-size: 20px; font-weight: bold; cursor: pointer; color: var(--primary); }
+        .guest-display { flex: 1; text-align: center; font-weight: bold; color: #1e293b; }
+
+        /* Menu Board */
+        .cat-group { margin-bottom: 10px; background: white; border-radius: 15px; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
+        .cat-header { 
+            font-weight: 700; 
+            padding: 12px 15px; 
+            color: #475569; 
+            display: flex; 
+            justify-content: space-between; 
+            align-items: center; 
+            background: #fff;
+            cursor: pointer;
+            border-bottom: 1px solid #f1f5f9;
+        }
+        .cat-header:active { background: #f8fafc; }
+        .toggle-icon { transition: transform 0.3s; color: #94a3b8; }
+        .cat-group.collapsed .toggle-icon { transform: rotate(-90deg); }
+        .cat-group.collapsed .menu-content { display: none; }
+        
+        .menu-content { padding: 10px; }
+        .menu-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+        .menu-item { background: #f8fafc; border: 1px solid #f1f5f9; border-radius: 12px; padding: 15px 5px; text-align: center; font-weight: 600; font-size: 14px; position: relative; min-height: 50px; display: flex; align-items: center; justify-content: center; }
+        .delete-badge { position: absolute; top: -5px; right: -5px; background: var(--danger); color: white; width: 22px; height: 22px; border-radius: 50%; font-size: 12px; display: flex; align-items: center; justify-content: center; border: 2px solid white; }
+
+        /* Preview */
+        .preview-box { background: #fff; border: 2px solid #e2e8f0; border-radius: 12px; padding: 15px; font-size: 15px; white-space: pre-wrap; margin-top: 10px; color: #1e293b; }
+
+        .btn { padding: 12px; border-radius: 10px; border: none; font-weight: 700; cursor: pointer; }
+        .btn-primary { background: var(--primary); color: white; }
+        .btn-admin-toggle { background: #64748b; color: white; padding: 8px 15px; border-radius: 20px; font-size: 12px; border: none; }
+        
+        .floating-footer { position: fixed; bottom: 0; left: 0; right: 0; background: white; padding: 15px; border-top: 1px solid #e2e8f0; z-index: 100; }
+        .input-sheet { background: white; padding: 20px; border-radius: 20px 20px 0 0; position: fixed; bottom: 0; left: 0; right: 0; z-index: 200; display: none; box-shadow: 0 -5px 20px rgba(0,0,0,0.2); }
+        .overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.5); z-index: 190; display: none; }
+    </style>
+</head>
+<body>
+
+<div class="app-wrapper">
+    <div class="header-nav">
+        <div class="search-container">
+            <span class="search-icon">🔍</span>
+            <input type="text" id="menuSearch" class="search-input" placeholder="ค้นหาเมนู..." onkeyup="filterMenu()">
+        </div>
+        <button class="btn-admin-toggle" onclick="toggleAdmin()">⚙️ ตั้งค่า</button>
+    </div>
+
+    <div id="adminPanel" class="admin-section">
+        <div class="admin-card">
+            <strong>📁 เพิ่มหมวดหมู่</strong>
+            <input type="text" id="newCatName" class="admin-input" placeholder="ชื่อหมวดหมู่ (เช่น ของหวาน)">
+            <button class="btn btn-primary" style="width:100%" onclick="addCategory()">+ เพิ่มหมวดหมู่</button>
+        </div>
+        <div class="admin-card">
+            <strong>🍕 เพิ่มเมนู</strong>
+            <select id="selectCat" class="admin-input"></select>
+            <input type="text" id="newMenuName" class="admin-input" placeholder="ชื่อเมนู">
+            <input type="text" id="newMenuOpts" class="admin-input" placeholder="ตัวเลือก คั่นด้วย , (เช่น เผ็ดมาก,หวานน้อย)">
+            <button class="btn btn-primary" style="width:100%" onclick="addMenu()">+ เพิ่มเข้าหมวดหมู่</button>
+        </div>
+    </div>
+
+    <div class="selector-section">
+        <div class="selector-group">
+            <span class="selector-label">📍 เลือกโซนและโต๊ะ</span>
+            <div class="btn-grid" id="z-suan"></div>
+            <div class="btn-grid" id="z-sala" style="margin-top:5px"></div>
+            <div class="btn-grid" id="z-nam" style="margin-top:5px"></div>
+        </div>
+        
+        <div class="selector-group">
+            <span class="selector-label">👥 จำนวนลูกค้า</span>
+            <div class="guest-counter">
+                <button class="counter-btn" onclick="adjustGuest(-1)">-</button>
+                <div class="guest-display" id="guestCountDisplay">ลูกค้า 1</div>
+                <button class="counter-btn" onclick="adjustGuest(1)">+</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="menuBoard"></div>
+
+    <div style="font-weight: bold; margin-top: 20px;">📋 ตัวอย่างข้อความ:</div>
+    <div id="textPreview" class="preview-box">ยังไม่มีรายการ...</div>
+    
+    <button onclick="clearBill()" style="width:100%; background:none; border:none; color:#94a3b8; font-size:12px; margin: 30px 0;">ล้างรายการทั้งหมด</button>
+</div>
+
+<div id="overlay" class="overlay" onclick="closeSheet()"></div>
+<div id="inputSheet" class="input-sheet">
+    <h3 id="displayMenuName" style="margin-top:0"></h3>
+    <div style="display:flex; gap:10px; align-items:center;">
+        <span>จำนวน:</span>
+        <button class="btn" onclick="adjustQty(-1)" style="width:40px; background:#f1f5f9;">-</button>
+        <input type="number" id="targetQty" value="1" style="width:50px; text-align:center; font-size:18px; border:none; font-weight:bold;">
+        <button class="btn" onclick="adjustQty(1)" style="width:40px; background:#f1f5f9;">+</button>
+    </div>
+    <div id="optionArea" style="display:flex; flex-wrap:wrap; gap:5px; margin-top:15px;"></div>
+    <textarea id="targetNote" style="width:100%; padding:10px; border-radius:10px; border:1px solid #ddd; margin-top:10px;" placeholder="ระบุหมายเหตุ..."></textarea>
+    <button class="btn btn-primary" style="width:100%; margin-top:15px; padding:15px;" onclick="confirmToBill()">ตกลง</button>
+</div>
+
+<div class="floating-footer">
+    <div style="display:grid; grid-template-columns: 1fr 1.5fr; gap:10px;">
+        <button class="btn" style="background:#e2e8f0; color:#475569;" onclick="copyBill()">📄 คัดลอก</button>
+        <button class="btn" style="background:var(--line); color:white;" onclick="shareToLine()">🟢 ส่ง LINE</button>
+    </div>
+</div>
+
+<script>
+    let menuData = JSON.parse(localStorage.getItem('pos_v5_data')) || {
+        "🍖 สเต๊ก": ["พอคชอพ|มีเดียม,สุก", "สติปล่อยออสเตรเลีย|มีเดียมเวล"],
+        "🍟 ทานเล่น": ["ขนมปังกระเทียม|", "เฟรนฟาย|ผงปาปีก้า"],
+        "🥤 เครื่องดื่ม": ["โค้ก|", "น้ำ|"]
+    };
+    let currentBill = [];
+    let selectedLoc = "";
+    let guestCount = 1;
+    let isAdmin = false;
+    let activeMenu = "";
+
+    function toggleAdmin() {
+        isAdmin = !isAdmin;
+        document.getElementById('adminPanel').style.display = isAdmin ? 'block' : 'none';
+        renderBoard();
+    }
+
+    function addCategory() {
+        const name = document.getElementById('newCatName').value.trim();
+        if(name && !menuData[name]) { menuData[name] = []; save(); document.getElementById('newCatName').value = ""; }
+    }
+
+    function addMenu() {
+        const cat = document.getElementById('selectCat').value;
+        const name = document.getElementById('newMenuName').value.trim();
+        const opts = document.getElementById('newMenuOpts').value.trim();
+        if(cat && name) { menuData[cat].push(`${name}|${opts}`); save(); document.getElementById('newMenuName').value = ""; document.getElementById('newMenuOpts').value = ""; }
+    }
+
+    function deleteMenu(cat, i) { menuData[cat].splice(i, 1); save(); }
+    function deleteCat(cat) { if(confirm(`ลบหมวดหมู่ ${cat}?`)) { delete menuData[cat]; save(); } }
+
+    function save() {
+        localStorage.setItem('pos_v5_data', JSON.stringify(menuData));
+        renderBoard();
+    }
+
+    function toggleCategory(headerElement) {
+        const group = headerElement.parentElement;
+        group.classList.toggle('collapsed');
+    }
+
+    function renderBoard() {
+        const board = document.getElementById('menuBoard');
+        const sel = document.getElementById('selectCat');
+        board.innerHTML = ''; sel.innerHTML = '';
+        for (let cat in menuData) {
+            let opt = document.createElement('option'); opt.value = cat; opt.innerText = cat; sel.appendChild(opt);
+            let section = document.createElement('div');
+            section.className = 'cat-group';
+            section.innerHTML = `
+                <div class="cat-header" onclick="toggleCategory(this)">
+                    <div>
+                        <span class="toggle-icon">▼</span> ${cat}
+                        ${isAdmin ? `<button onclick="event.stopPropagation(); deleteCat('${cat}')" style="color:red;border:none;background:none;font-size:12px;margin-left:10px;">ลบหมวด</button>`:''}
+                    </div>
+                    <span style="font-size:12px; color:#94a3b8;">${menuData[cat].length} รายการ</span>
+                </div>
+                <div class="menu-content">
+                    <div class="menu-grid">${menuData[cat].map((m, i) => {
+                        let name = m.split('|')[0];
+                        return `<div class="menu-item" onclick="!isAdmin && openSheet('${m.replace(/'/g, "\\'")}')">${name}${isAdmin ? `<div class="delete-badge" onclick="event.stopPropagation(); deleteMenu('${cat}', ${i})">×</div>`:''}</div>`;
+                    }).join('')}</div>
+                </div>`;
+            board.appendChild(section);
+        }
+    }
+
+    function setupLoc() {
+        const build = (id, pre, count) => {
+            const c = document.getElementById(id);
+            for(let i=1; i<=count; i++) {
+                let b = document.createElement('button'); b.className = 'loc-btn'; b.innerText = `${pre}${i}`;
+                b.onclick = () => { document.querySelectorAll('.loc-btn').forEach(x=>x.classList.remove('active')); b.classList.add('active'); selectedLoc = `${pre} ${i}`; updateUI(); };
+                c.appendChild(b);
+            }
+        };
+        build('z-suan', 'สวน', 10); build('z-sala', 'ศาลา', 5); build('z-nam', 'บาน้ำ', 5);
+    }
+
+    function adjustGuest(v) {
+        guestCount += v;
+        if(guestCount < 1) guestCount = 1;
+        document.getElementById('guestCountDisplay').innerText = `ลูกค้า ${guestCount}`;
+        updateUI();
+    }
+
+    function filterMenu() {
+        let input = document.getElementById('menuSearch').value.toLowerCase();
+        let items = document.getElementsByClassName('menu-item');
+        let groups = document.getElementsByClassName('cat-group');
+        
+        for (let itm of items) {
+            let isMatch = itm.innerText.toLowerCase().includes(input);
+            itm.style.display = isMatch ? "flex" : "none";
+        }
+        for (let gp of groups) {
+            let visibleItems = gp.querySelectorAll('.menu-item[style="display: flex;"]');
+            if (visibleItems.length > 0) {
+                gp.style.display = "block";
+                gp.classList.remove('collapsed'); // แบะออกถ้ามีการค้นหาเจอ
+            } else {
+                gp.style.display = "none";
+            }
+        }
+    }
+
+    function openSheet(fullStr) {
+        let [name, opts] = fullStr.split('|');
+        activeMenu = name; document.getElementById('displayMenuName').innerText = name;
+        document.getElementById('targetQty').value = 1; document.getElementById('targetNote').value = "";
+        const area = document.getElementById('optionArea');
+        area.innerHTML = opts.split(',').map(o => o.trim() ? `<button class="btn" style="background:#eef2ff; color:var(--primary); font-size:12px; padding:5px 10px;" onclick="addNoteToInput('${o}')">${o}</button>` : '').join('');
+        document.getElementById('inputSheet').style.display = 'block'; document.getElementById('overlay').style.display = 'block';
+    }
+
+    function addNoteToInput(txt) {
+        let note = document.getElementById('targetNote');
+        note.value += (note.value ? ', ' : '') + txt;
+    }
+
+    function closeSheet() { document.getElementById('inputSheet').style.display = 'none'; document.getElementById('overlay').style.display = 'none'; }
+    function adjustQty(v) { let q = document.getElementById('targetQty'); let n = parseInt(q.value) + v; if(n > 0) q.value = n; }
+
+    function confirmToBill() {
+        currentBill.push({ name: activeMenu, qty: document.getElementById('targetQty').value, note: document.getElementById('targetNote').value });
+        updateUI(); closeSheet();
+    }
+
+    function updateUI() {
+        const prev = document.getElementById('textPreview');
+        let header = selectedLoc ? `${selectedLoc} ลูกค้า ${guestCount}` : `ลูกค้า ${guestCount}`;
+        let txt = header + "\n";
+        txt += currentBill.map(item => `${item.name}${item.qty}${item.note ? '\n-'+item.note : ''}`).join('\n');
+        prev.innerText = txt;
+    }
+
+    function copyBill() { navigator.clipboard.writeText(document.getElementById('textPreview').innerText); alert("คัดลอกเรียบร้อย!"); }
+    function shareToLine() { window.open(`https://line.me/R/share?text=${encodeURIComponent(document.getElementById('textPreview').innerText)}`, '_blank'); }
+    function clearBill() { if(confirm("ต้องการล้างรายการทั้งหมด?")) { currentBill = []; selectedLoc = ""; guestCount = 1; document.getElementById('guestCountDisplay').innerText = "ลูกค้า 1"; document.querySelectorAll('.loc-btn').forEach(b => b.classList.remove('active')); updateUI(); } }
+
+    setupLoc();
+    renderBoard();
+</script>
+</body>
+</html>
